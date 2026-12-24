@@ -1,16 +1,15 @@
 from dotenv import load_dotenv
 import langchain
-import ollama
 load_dotenv()  # Load environment variables from .env file
 from langchain.chat_models import init_chat_model
 from langchain.tools import tool
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 MAX_ITERATIONS = 10
-MODEL = "ollama:gpt-oss:20b"
+MODEL = "groq:openai/gpt-oss-120b"
 llm = init_chat_model(MODEL, temperature=0)
 from langsmith import traceable
 
-# Define a tool that uses the Ollama LLM to generate responses
+# Define a tool that the agent can call
 
 @tool
 def get_product_price(product: str) -> float:
@@ -65,7 +64,7 @@ def run_agent(question: str):
     return "Max iterations reached"
 
 if __name__ == "__main__":
-    print("Welcome to the Ollama LLM Agent with Tool Calling!")
+    print("Welcome to the Groq LLM Agent with Tool Calling!")
     print()
     result = run_agent("What is the price of a laptop and apply a gold discount?")
     print(f"Final Result: {result}")
