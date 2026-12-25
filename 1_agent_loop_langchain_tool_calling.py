@@ -41,11 +41,11 @@ def apply_discount(price: float, discount_tier: str) -> float:
 @traceable(name="langchain_tool_calling_agent")
 def run_agent(question: str):
     tools = [get_product_price, apply_discount]
-    tools_by_name = {t.name: t for t in tools}
-    llm_with_tools = llm.bind_tools(tools)
+    tools_by_name = {t.name: t for t in tools} # dùng để tạo một từ điển ánh xạ tên công cụ (tool name) với đối tượng công cụ tương ứng. Điều này giúp dễ dàng truy cập và gọi các công cụ dựa trên tên của chúng trong quá trình thực hiện agent.
+    llm_with_tools = llm.bind_tools(tools) # lệnh bind_tools trong thư viện langchain giúp liên kết các công cụ (tools) với mô hình ngôn ngữ (LLM). Khi bạn gọi llm_with_tools.invoke(messages), mô hình sẽ có khả năng nhận biết và gọi các công cụ đã được liên kết để thực hiện các tác vụ cụ thể dựa trên yêu cầu của người dùng.
 
-    messages = [
-        SystemMessage(content="You are a shopping assistant. First call get_product_price, "
+    messages = [    #Phần này tạo một danh sách các tin nhắn (messages) để gửi đến mô hình ngôn ngữ (LLM). Nó bao gồm một tin nhắn hệ thống (SystemMessage) và một tin nhắn từ người dùng (HumanMessage). Tin nhắn hệ thống cung cấp hướng dẫn cho LLM về vai trò của nó (trợ lý mua sắm) và cách thực hiện các tác vụ cụ thể (gọi công cụ get_product_price trước, sau đó gọi apply_discount với giá trị trả về từ công cụ đầu tiên). Tin nhắn từ người dùng chứa câu hỏi mà người dùng muốn hỏi LLM.
+        SystemMessage(content="You are a shopping assistant. Strict rules: You must follow these steps strictly: First call get_product_price, "
                               "then call apply_discount with the price it returned. Never guess a price."),
         HumanMessage(content=question),
     ]
@@ -66,5 +66,5 @@ def run_agent(question: str):
 if __name__ == "__main__":
     print("Welcome to the Groq LLM Agent with Tool Calling!")
     print()
-    result = run_agent("What is the price of a laptop and apply a gold discount?")
+    result = run_agent("What is the price of a phone and apply a gold discount?")
     print(f"Final Result: {result}")
