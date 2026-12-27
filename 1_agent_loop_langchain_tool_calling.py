@@ -34,11 +34,11 @@ def apply_discount(price: float, discount_tier: str) -> float:
         "silver": 10,
         "gold": 15
     }
-    discount = discount_tiers.get(discount_tier, 0) #hàm .get laatys trong thư viện Python để truy cập 
+    discount = discount_tiers.get(discount_tier, 0) #hàm .get lấy trong thư viện Python để truy cập 
     #giá trị của một khóa trong từ điển (dictionary).
     return round(price * (1 - discount / 100), 2)
 
-@traceable(name="langchain_tool_calling_agent")
+@traceable(name="langchain_tool_calling_agent") #Dùng langsmith để theo dõi các cuộc gọi công cụ (tool calls) và các tương tác của agent.
 def run_agent(question: str):
     tools = [get_product_price, apply_discount]
     
@@ -77,25 +77,35 @@ def run_agent(question: str):
         # (trong đó messages là danh sách các tin nhắn đã được tạo trước đó, bao gồm cả tin nhắn hệ thống và tin nhắn từ người dùng.). 
         # Câu lệnh này được thực hiện bởi thư viện langchain, và nó sẽ gửi các tin nhắn đến mô hình ngôn ngữ (LLM) để nhận phản hồi từ mô hình.
         """messages.append(ai_message)"""
+        """xem mẫu phiếu llm yêu cầu trả về tool call"""
+        print(type(ai_message))     # <class 'langchain_core.messages.ai.AIMessage'>
+        ai_message.pretty_print()   # in nội dung tờ phiếu cho dễ đọc
         tool_calls = ai_message.tool_calls # Lệnh này truy cập thuộc tính tool_calls của đối tượng ai_message.
         # Thuộc tính tool_calls chứa thông tin về các cuộc gọi công cụ (tool calls) mà mô hình ngôn ngữ (LLM)
         #  đã quyết định thực hiện dựa trên câu hỏi và các tin nhắn trước đó. Mỗi cuộc gọi công cụ thường
         #  bao gồm tên công cụ và các đối số cần thiết để thực hiện cuộc gọi đó.
         if not tool_calls:          # không gọi tool nữa => câu trả lời cuối
             return ai_message.content
-        # process only the first tool call for simplicity
-        tool_calls = [tool_calls[0]] # lấy tool call đầu tiên trong danh sách tool_calls để xử lý. Điều này giúp đơn giản hóa quá trình xử lý, 
-        # vì chỉ cần quan tâm đến cuộc gọi công cụ đầu tiên mà mô hình ngôn ngữ quyết định thực hiện.
-        tool_name = tool_calls[0]["name"] # truy cập tên của công cụ (tool) từ cuộc gọi công cụ đầu tiên trong danh sách tool_calls.
-        tool_args = tool_calls[0].get("args", {}) # truy cập các đối số (arguments) của công cụ từ cuộc gọi công cụ đầu tiên trong danh sách tool_calls.
-        tool_call_id = tool_calls[0].get("id")
-        print(f" [Tool selected: {tool_name} with args: {tool_args}]")
+
+        
+        # process only the first tool call for simplicity— force one tool per iteration
+        tool_call = tool_calls[0]
+        tool_name = tool_call.get("name")
+        tool_args = tool_call.get("args", {})
+        tool_call_id = tool_call.get("id")
+
+        print(f"  [Tool Selected] {tool_name} with args: {tool_args}")
+
         tool_to_use = tools_dict.get(tool_name)
         if tool_to_use is None:
-            raise ValueError(f"Tool '{tool_name}' not found.")
-        observation = tool_to_use.invoke(tool_args) # invoke nhận một dict đối số, không dùng **tool_args
-        print(f" [Tool output: {observation}]")
-        # Trả kết quả lại cho LLM, nếu không LLM không biết tool đã chạy
+            raise ValueError(f"Tool '{tool_name}' not found")
+
+        observation = tool_to_use.invoke(tool_args)
+
+        print(f"  [Tool Result] {observation}")
+        
+        
+        ''' Trả kết quả lại cho LLM, nếu không LLM không biết tool đã chạy'''
         messages.append(ai_message)
         messages.append(ToolMessage(content=str(observation), tool_call_id=tool_call_id))
     return "Max iterations reached"
