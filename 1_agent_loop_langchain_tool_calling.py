@@ -40,20 +40,23 @@ def apply_discount(price: float, discount_tier: str) -> float:
 
 @traceable(name="langchain_tool_calling_agent") #Dùng langsmith để theo dõi các cuộc gọi công cụ (tool calls) và các tương tác của agent.
 def run_agent(question: str):
+    # Ý TƯỞNG: LLM chỉ biết "nói", không tự chạy được hàm Python.
+    # Nó là ông sếp viết phiếu yêu cầu, code của ta là nhân viên cầm phiếu đi làm.
+    # Vòng lặp: hỏi LLM -> LLM đưa phiếu -> ta chạy tool -> báo kết quả -> hỏi lại.
+
+    # BƯỚC 1: chuẩn bị đồ nghề
+    # Vào: 2 tool (đã bọc @tool của LangChain nên có .name, .invoke)
+    # Ra : sổ danh bạ {"tên tool": tool}, để từ cái TÊN trên phiếu tìm ra đúng tool
     tools = [get_product_price, apply_discount]
-    
-    tools_dict = {t.name: t for t in tools} # dùng để tạo một từ điển ánh xạ tên công cụ (tool name) với đối tượng công cụ tương ứng.
-                                 #Điều này giúp dễ dàng truy cập và gọi các công cụ dựa trên tên của chúng trong quá trình thực hiện agent.
-    llm = init_chat_model(MODEL, temperature=0)
-    llm_with_tools = llm.bind_tools(tools) # lệnh bind_tools trong thư viện langchain giúp liên kết các công cụ (tools) với mô hình ngôn ngữ (LLM). 
-             #  Khi bạn gọi llm_with_tools.invoke(messages), mô hình sẽ có khả năng nhận biết và gọi các công cụ đã được liên kết để thực hiện các tác vụ 
-        # cụ thể dựa trên yêu cầu của người dùng.
-    messages = [    #Phần này tạo một danh sách các tin nhắn (messages) để gửi đến mô hình ngôn ngữ (LLM).
-        # Nó bao gồm một tin nhắn hệ thống (SystemMessage) và một tin nhắn từ người dùng (HumanMessage). 
-        # Tin nhắn hệ thống cung cấp hướng dẫn cho LLM về vai trò của nó (trợ lý mua sắm) và 
-        # cách thực hiện các tác vụ cụ thể (gọi công cụ get_product_price trước, sau đó gọi apply_discount
-        #  với giá trị trả về từ công cụ đầu tiên). Tin nhắn từ người dùng chứa câu hỏi mà người dùng muốn hỏi LLM.
-        SystemMessage(
+    tools_dict = {t.name: t for t in tools}          # Python thuần
+
+    # BƯỚC 2: tạo bộ não và đưa cho nó "thực đơn" tool
+    llm = init_chat_model(MODEL, temperature=0)      # langchain: ra đối tượng ChatGroq; 0 = ít ngẫu hứng
+    llm_with_tools = llm.bind_tools(tools)           # langchain-groq: gửi kèm tên, mô tả, tham số của tool
+
+    # BƯỚC 3: mở cuốn sổ hội thoại (LLM không tự nhớ, mỗi lần hỏi phải gửi cả sổ)
+    messages = [                                     # langchain-core: các loại tin nhắn
+        SystemMessage(                               # luật chơi
             content=
                 "You are a helpful shopping assistant. "
                 "You have access to a product catalog tool "
@@ -68,47 +71,41 @@ def run_agent(question: str):
                 "Always use the apply_discount tool.\n"
                 "4. If the user does not specify a discount tier, "
                 "ask them which tier to use — do NOT assume one."),
-        HumanMessage(content=question),
-        ]
+        HumanMessage(content=question),              # câu hỏi của khách
+    ]
 
+    # BƯỚC 4: vòng lặp agent (có giới hạn để không chạy mãi, tốn tiền)
     for i in range(MAX_ITERATIONS):
         print(f"Vòng lặp suy nghĩ {i + 1}:")
-        ai_message = llm_with_tools.invoke(messages) # lênh này gọi phương thức invoke của đối tượng llm_with_tools, truyền vào danh sách messages.
-        # (trong đó messages là danh sách các tin nhắn đã được tạo trước đó, bao gồm cả tin nhắn hệ thống và tin nhắn từ người dùng.). 
-        # Câu lệnh này được thực hiện bởi thư viện langchain, và nó sẽ gửi các tin nhắn đến mô hình ngôn ngữ (LLM) để nhận phản hồi từ mô hình.
-        """messages.append(ai_message)"""
-        """xem mẫu phiếu llm yêu cầu trả về tool call"""
-        print(type(ai_message))     # <class 'langchain_core.messages.ai.AIMessage'>
-        ai_message.pretty_print()   # in nội dung tờ phiếu cho dễ đọc
-        tool_calls = ai_message.tool_calls # Lệnh này truy cập thuộc tính tool_calls của đối tượng ai_message.
-        # Thuộc tính tool_calls chứa thông tin về các cuộc gọi công cụ (tool calls) mà mô hình ngôn ngữ (LLM)
-        #  đã quyết định thực hiện dựa trên câu hỏi và các tin nhắn trước đó. Mỗi cuộc gọi công cụ thường
-        #  bao gồm tên công cụ và các đối số cần thiết để thực hiện cuộc gọi đó.
-        if not tool_calls:          # không gọi tool nữa => câu trả lời cuối
-            return ai_message.content
 
-        
-        # process only the first tool call for simplicity— force one tool per iteration
-        tool_call = tool_calls[0]
-        tool_name = tool_call.get("name")
-        tool_args = tool_call.get("args", {})
-        tool_call_id = tool_call.get("id")
+        # 4a. Hỏi LLM. Vào: cả cuốn sổ. Ai làm: langchain-groq gọi API Groq. Ra: AIMessage
+        ai_message = llm_with_tools.invoke(messages)
+        ai_message.pretty_print()                    # langchain-core: in cho dễ đọc
 
-        print(f"  [Tool Selected] {tool_name} with args: {tool_args}")
+        # 4b. Không có phiếu gọi tool => đây là câu trả lời cuối
+        if not ai_message.tool_calls:                # list, rỗng = không cần tool
+            return ai_message.content                # str
 
-        tool_to_use = tools_dict.get(tool_name)
-        if tool_to_use is None:
-            raise ValueError(f"Tool '{tool_name}' not found")
+        # 4c. Đọc phiếu. Chỉ giữ phiếu ĐẦU TIÊN: bước sau cần kết quả bước trước.
+        #     Cắt luôn trong ai_message, vì API đòi mỗi phiếu trong sổ phải có kết quả.
+        ai_message.tool_calls = ai_message.tool_calls[:1]
+        ai_message.invalid_tool_calls = []          # bỏ luôn phiếu viết hỏng (JSON sai)
+        tool_call = ai_message.tool_calls[0]         # dict: {"name", "args", "id", ...}
 
-        observation = tool_to_use.invoke(tool_args)
-
+        # 4d. Chạy tool. Vào: dict tham số. Ai làm: .invoke của langchain-core
+        #     (kiểm tra kiểu rồi gọi hàm Python của ta). Ra: số float
+        tool_to_use = tools_dict.get(tool_call["name"])
+        if tool_to_use is None:                      # LLM bịa tên tool
+            raise ValueError(f"Tool '{tool_call['name']}' not found")
+        observation = tool_to_use.invoke(tool_call["args"])
         print(f"  [Tool Result] {observation}")
-        
-        
-        ''' Trả kết quả lại cho LLM, nếu không LLM không biết tool đã chạy'''
+
+        # 4e. Ghi sổ: phiếu yêu cầu, rồi kết quả. Cùng "id" để LLM biết kết quả của phiếu nào.
         messages.append(ai_message)
-        messages.append(ToolMessage(content=str(observation), tool_call_id=tool_call_id))
+        messages.append(ToolMessage(content=str(observation), tool_call_id=tool_call["id"]))
+
     return "Max iterations reached"
+
 
 if __name__ == "__main__":
     print("Welcome to the Groq LLM Agent with Tool Calling!")
