@@ -121,9 +121,11 @@ def run_agent(question: str):
         )
         output = response.message.content
         print(f"LLM Output:\n{output}")
+        print("-" * 60)
 
         print(f"  [Parsing] Looking for Final Answer in LLM output...")
-        final_answer_match = re.search(r"Final Answer:\s*(.+)", output)
+        final_answer_match = re.search(r"Final Answer:\s*(.+)", output) #hàm re.search() trong thư viện Python để tìm kiếm một mẫu regex trong chuỗi đầu vào. Nó trả về một đối tượng match nếu tìm thấy, hoặc None nếu không tìm thấy.
+        # ở đây, chúng ta đang tìm kiếm một mẫu "Final Answer:" theo sau bởi bất kỳ ký tự nào (.+) và lưu trữ kết quả trong biến final_answer_match.
         if final_answer_match:
             final_answer = final_answer_match.group(1).strip()
             print(f"  [Parsed] Final Answer: {final_answer}")
@@ -164,8 +166,10 @@ def run_agent(question: str):
         print(f"  [Tool Result] {observation}")
 
         # CHANGE 7: History is one growing string re-sent every iteration (replaces messages.append).
-        scratchpad += f"{output}\nObservation: {observation}\nThought:"
-
+        scratchpad += f"{output}\nObservation: {observation}\nThought:" 
+        print(scratchpad)
+        print(f"  [Scratchpad Updated] Scratchpad length: {len(scratchpad)} characters")
+        print("-" * 60)
 
     print("ERROR: Max iterations reached without a final answer")
     return None
