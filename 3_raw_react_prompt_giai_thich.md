@@ -155,7 +155,7 @@ Các tình huống dưới đây được thử bằng cách giả lập câu tr
 Ngoài ra:
 
 - Khi bỏ cuộc vì sai mẫu, chương trình vẫn in `Max iterations reached`, dễ gây hiểu nhầm.
-- Chú thích "LangChain @tool decorator" ([dòng 15](3_raw_react_prompt.py#L15)) và lời chào `(.bind_tools)` ([dòng 175](3_raw_react_prompt.py#L175)) là chữ còn sót: file này không dùng cả hai.
+- Chú thích "LangChain @tool decorator" ([dòng 15](3_raw_react_prompt.py#L15)) và lời chào `(.bind_tools)` ([dòng 179](3_raw_react_prompt.py#L179)) là chữ còn sót: file này không dùng cả hai.
 
 ## So ba cách
 
