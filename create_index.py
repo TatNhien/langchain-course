@@ -19,7 +19,7 @@ if __name__ == "__main__":
     dimension=768	Mỗi vector gồm 768 số
     metric="cosine"	Đo độ giống nhau bằng góc giữa hai vector, càng cùng hướng thì nghĩa càng gần
     spec=ServerlessSpec(...)	Chạy serverless trên AWS, vùng us-east-1
-    dimension=768 phải khớp với output_dimensionality=768 ở ingestion.py:40, nếu không Pinecone sẽ từ chối khi ghi dữ liệu.
+    dimension=768 phải khớp với output_dimensionality=768 ở ingestion.py:48, nếu không Pinecone sẽ từ chối khi ghi dữ liệu.
     '''
     pc.create_index(
         name=index_name,
@@ -34,5 +34,4 @@ Thứ tự chạy
 uv run create_index.py   # 1. tạo index rỗng
 uv run ingestion.py      # 2. đọc file, cắt đoạn, tạo vector, ghi vào index
 Chạy lại create_index.py thì phải chạy lại ingestion.py, vì index mới đang rỗng.
-Nếu ý bạn là các đoạn code trong ingestion.py, mình sẽ giải thích tiếp file đó.
 '''
